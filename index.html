@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>뉴턴의 법칙 수호자</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a202c; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #game-container { position: relative; width: 800px; height: 600px; margin: 20px auto; background: #2d3748; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); overflow: hidden; }
+        canvas { display: block; }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.85); z-index: 10; text-align: center; padding: 20px; box-sizing: border-box;}
+        .hidden { display: none !important; }
+        .btn { padding: 10px 24px; margin: 10px; font-size: 1.2rem; font-weight: bold; border-radius: 8px; cursor: pointer; transition: transform 0.1s, background 0.2s; border: none; }
+        .btn:hover { transform: scale(1.05); }
+        .btn:active { transform: scale(0.95); }
+        
+        /* 버튼을 모두 초록색으로 통일하기 위한 명시적 클래스 (btn-green) */
+        .btn-green { background: #48bb78; color: white; box-shadow: 0 4px 6px rgba(72, 187, 120, 0.4); }
+        .btn-green:hover { background: #38a169; }
+
+        .ui-panel { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px; backdrop-filter: blur(5px); z-index: 5; display: flex; gap: 20px; align-items: center;}
+        .rule-box { background: rgba(0,0,0,0.5); padding: 8px; border-radius: 5px; margin-bottom: 10px; font-size: 0.9rem; color: #e2e8f0; border-left: 3px solid #ecc94b; }
+        input[type=range] { width: 150px; cursor: pointer; }
+        .hud { position: absolute; top: 20px; left: 20px; font-size: 1.5rem; font-weight: bold; z-index: 5; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        .emoji-sprite { font-size: 40px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="hud" id="stage-hud">Stage 1</div>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+        <h1 class="text-5xl font-bold mb-4 text-blue-400">🍎 뉴턴의 법칙 수호자</h1>
+        <p class="text-xl mb-6">물리 법칙을 무시하는 악당 '안티-포스'를 물리쳐라!</p>
+        <p class="text-md mb-8 max-w-lg text-gray-300">5개의 확장된 미션을 통해 뉴턴의 3가지 운동 법칙을 마스터하고 우주의 평화를 지켜내세요.</p>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button class="btn btn-green" onclick="startGame()">게임 시작</button>
+    </div>
+
+    <!-- Briefing Screen (과학 지식 설명) -->
+    <div id="briefing-screen" class="overlay hidden">
+        <h2 id="briefing-title" class="text-3xl font-bold mb-2 text-yellow-400">미션 브리핑</h2>
+        <h3 id="briefing-law" class="text-xl font-bold mb-6 text-blue-300">관성의 법칙</h3>
+        <div class="bg-gray-800 p-6 rounded-lg max-w-2xl text-left border-l-4 border-green-500 mb-8 shadow-lg">
+            <p class="text-lg text-gray-200" id="briefing-desc">여기에 과학 설명이 들어갑니다.</p>
+        </div>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button class="btn btn-green text-2xl px-10 py-4" onclick="startPlay()">🚀 미션 시작</button>
+    </div>
+
+    <!-- Stage 1 UI (관성-브레이크) -->
+    <div id="stage1-ui" class="ui-panel hidden flex-col">
+        <div class="text-center">
+            <div class="rule-box">🎮 <b>규칙:</b> 노란색 브레이크 구간 안에서 버튼을 딱 <b>한 번만</b> 누르세요! 밖에서 누르면 멈추지 않습니다.</div>
+            <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+            <button id="brake-btn" class="btn btn-green w-full py-3 text-xl">역추진 (브레이크)</button>
+        </div>
+    </div>
+
+    <!-- Stage 2 UI (관성-방향) -->
+    <div id="stage2-ui" class="ui-panel hidden flex-col">
+        <div class="text-center">
+            <div class="rule-box">🎮 <b>규칙:</b> 위아래로 움직이는 소행성을 피해, 타이밍을 맞춰 <b>상향 추진</b>을 하여 대각선으로 피하세요!</div>
+            <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+            <button id="thrust-up-btn" class="btn btn-green w-full py-3 text-xl">상향 추진기 점화 (Up)</button>
+        </div>
+    </div>
+
+    <!-- Stage 3 UI (가속도-대포) -->
+    <div id="stage3-ui" class="ui-panel hidden flex-col">
+        <div class="rule-box">🎮 <b>규칙:</b> 방어막 수치와 <b>정확히 일치하는</b> 가속도(a)를 맞추세요. (a = F ÷ m)</div>
+        <div class="flex gap-4 items-center">
+            <label>힘(F): <span id="val-force">20</span>N</label>
+            <input type="range" id="input-force" min="10" max="100" step="10" value="20">
+        </div>
+        <div class="flex gap-4 items-center">
+            <label>질량(m): <span id="val-mass">5</span>kg</label>
+            <input type="range" id="input-mass" min="2" max="20" step="2" value="5">
+        </div>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button id="fire-btn" class="btn btn-green mt-2">대포 발사!</button>
+    </div>
+
+    <!-- Stage 4 UI (가속도-중력) -->
+    <div id="stage4-ui" class="ui-panel hidden flex-col">
+        <div class="text-center">
+            <div class="rule-box">🎮 <b>규칙:</b> 버튼을 꾹 누르면 속도가 줄어듭니다. <b>연료가 바닥나기 전</b>에 낙하 속도를 2.0 이하로 줄이세요!</div>
+            <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+            <button id="lander-btn" class="btn btn-green w-full py-3 text-xl">하향 역추진 엔진 (Hold)</button>
+        </div>
+    </div>
+
+    <!-- Stage 5 UI (작용/반작용) -->
+    <div id="stage5-ui" class="ui-panel hidden flex-col">
+        <div class="rule-box">🎮 <b>규칙:</b> 던지는 힘이 클수록 반작용으로 내가 더 빨리 날아갑니다. 악당보다 <b>더 빠른 속도</b>를 만드세요!</div>
+        <div class="flex gap-4 items-center">
+            <label>던지는 힘: <span id="val-throw">50</span></label>
+            <input type="range" id="input-throw" min="10" max="100" step="10" value="50">
+        </div>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button id="throw-btn" class="btn btn-green mt-2">바위 던지기 (작용)</button>
+    </div>
+
+    <!-- Success Screen -->
+    <div id="success-screen" class="overlay hidden">
+        <h2 class="text-5xl font-bold mb-4 text-green-400">미션 성공! ✨</h2>
+        <p class="text-xl mb-8 text-gray-200">물리 법칙을 완벽하게 활용했습니다!</p>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button class="btn btn-green px-8 py-3" id="next-stage-btn" onclick="nextStage()">다음 스테이지로</button>
+    </div>
+
+    <!-- Fail Screen -->
+    <div id="fail-screen" class="overlay hidden">
+        <h2 class="text-5xl font-bold mb-4 text-red-500">실패... 💥</h2>
+        <p class="text-xl mb-8" id="fail-desc">실패 원인 설명</p>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button class="btn btn-green" onclick="retryStage()">다시 도전하기</button>
+    </div>
+
+    <!-- Game Clear Screen -->
+    <div id="clear-screen" class="overlay hidden">
+        <h1 class="text-6xl font-bold mb-4 text-yellow-400">🎉 우주 평화 달성!</h1>
+        <p class="text-2xl mb-8">뉴턴의 3가지 법칙과 중력을 모두 마스터했습니다.</p>
+        <!-- 명시적인 초록색 클래스(btn-green) 적용 -->
+        <button class="btn btn-green" onclick="location.reload()">처음부터 다시하기</button>
+    </div>
+
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const screens = {
+        start: document.getElementById('start-screen'),
+        briefing: document.getElementById('briefing-screen'),
+        success: document.getElementById('success-screen'),
+        fail: document.getElementById('fail-screen'),
+        clear: document.getElementById('clear-screen')
+    };
+    const stageHud = document.getElementById('stage-hud');
+    const uiPanels = [
+        document.getElementById('stage1-ui'),
+        document.getElementById('stage2-ui'),
+        document.getElementById('stage3-ui'),
+        document.getElementById('stage4-ui'),
+        document.getElementById('stage5-ui')
+    ];
+
+    let currentStage = 1;
+    let gameState = 'menu'; // menu, briefing, playing, success, fail
+    
+    // ==========================================
+    // 📚 과학 브리핑 데이터 (설명 강화)
+    // ==========================================
+    const briefingsData = [
+        {
+            title: "미션 1: 폭주하는 폭탄 멈추기",
+            law: "제1법칙: 관성의 법칙 (속력 유지)",
+            desc: "우주 공간은 마찰력이 없습니다. 뉴턴의 '관성의 법칙'에 따라 한 번 움직이기 시작한 폭탄은 외부에서 힘(역추진)을 가하지 않으면 영원히 같은 속도로 날아갑니다.<br><br>💡 <b>생활 속 과학:</b> 자동차가 급정거할 때 우리 몸이 앞으로 쏠리는 현상도 관성 때문입니다.<br><br>🎯 <b>미션 목표:</b> 레이더망(노란색 구역)에 폭탄이 들어왔을 때 정확히 브레이크를 작동시켜 안전 구역에 멈추게 하세요."
+        },
+        {
+            title: "미션 2: 소행성 충돌 회피",
+            law: "제1법칙: 관성의 법칙 (방향 유지)",
+            desc: "관성은 물체의 '속력'뿐만 아니라 '방향'도 유지하려는 성질입니다. 직선으로 날아가는 우주선에 측면으로 힘을 가하면, 원래 직진하려는 관성과 새로운 힘이 합쳐져 대각선 궤도로 이동하게 됩니다.<br><br>💡 <b>생활 속 과학:</b> 젖은 우산을 돌리면 빗물이 바깥으로 날아가는 현상.<br><br>🎯 <b>미션 목표:</b> 위아래로 움직이는 거대한 소행성을 요리조리 피해서 무사히 오른쪽 끝 안전지대로 통과하세요."
+        },
+        {
+            title: "미션 3: 악당의 방어막 파괴",
+            law: "제2법칙: 가속도의 법칙 (F=ma)",
+            desc: "뉴턴의 제2법칙은 힘(F), 질량(m), 가속도(a)의 관계를 설명합니다. 무거운 물체를 빠르게 움직이게 하려면 더 큰 힘이 필요하죠. 목표 가속도를 맞추려면 질량과 힘의 비율을 정확히 계산해야 합니다.<br><br>💡 <b>생활 속 과학:</b> 가벼운 수레와 무거운 수레를 밀 때 들어가는 힘의 차이.<br><br>🎯 <b>미션 목표:</b> 악당 방어막의 숫자가 매번 바뀝니다! 방어막 숫자와 정확히 똑같은 가속도(a = F ÷ m)를 만들어 발사하세요."
+        },
+        {
+            title: "미션 4: 행성 표면 안전 착륙",
+            law: "제2법칙 응용: 중력과 가속도",
+            desc: "중력 때문에 낙하하는 우주선은 점점 속도가 빨라집니다. 살아서 착륙하려면 중력보다 더 큰 역추진력(위쪽 방향의 힘)을 가해 속도를 줄여야 합니다.<br><br>💡 <b>생활 속 과학:</b> 자이로드롭이 바닥에 닿기 전 속도를 줄이는 원리.<br><br>🎯 <b>미션 목표:</b> 제한된 <b>[연료]</b>를 아껴 쓰며, 바닥에 닿기 전까지 낙하 속도를 2.0 이하로 줄여 안전하게 착륙하세요."
+        },
+        {
+            title: "미션 5: 무중력 우주 추격전",
+            law: "제3법칙: 작용-반작용의 법칙",
+            desc: "내가 어떤 물체에 힘을 가하면(작용), 그 물체도 나에게 크기가 같고 방향이 반대인 힘(반작용)을 가합니다. 발을 구를 바닥이 없는 우주에서는 물건을 던져 그 반동으로 이동해야 합니다.<br><br>💡 <b>생활 속 과학:</b> 로켓이 뜨거운 가스를 밑으로 뿜어내며 위로 날아가는 원리.<br><br>🎯 <b>미션 목표:</b> 무거운 바위를 강하게 던져서, 그 반작용 속도가 도망가는 악당의 속도보다 더 빠르게 만들어 따라잡으세요."
+        }
+    ];
+
+    // ==========================================
+    // 🎮 게임 엔티티 (상태 변수)
+    // ==========================================
+    // Stage 1
+    let bomb = {}; let safeZone1 = { x: 550, width: 150 }; let brakeZone1 = { x: 250, width: 150 };
+    // Stage 2
+    let ship2 = {}; let obstacle2 = { x: 350, y: 300, w: 100, h: 300 }; let safeZone2 = { x: 600, y: 50, w: 150, h: 150 };
+    // Stage 3
+    let missile = {}; let barrier3 = { x: 650, y: 250, width: 50, height: 100, requiredA: 4 };
+    // Stage 4
+    let lander = {}; let pad4 = { x: 300, y: 530, w: 200, h: 40 };
+    // Stage 5
+    let player = {}; let rock = {}; let villain = {};
+
+    // ==========================================
+    // 🎛️ 입력(Input) 이벤트 설정
+    // ==========================================
+    // S1 Input
+    const handleBrake = (e) => {
+        if(e) e.preventDefault();
+        if(bomb.braked || currentStage !== 1 || gameState !== 'playing') return;
+        bomb.braked = true; bomb.isBraking = true;
+        if (bomb.x >= brakeZone1.x && bomb.x <= brakeZone1.x + brakeZone1.width) {
+            let distance = (safeZone1.x + safeZone1.width / 2) - bomb.x;
+            bomb.a = -(bomb.vx * bomb.vx) / (2 * distance);
+        } else { bomb.a = -0.15; }
+    };
+    document.getElementById('brake-btn').addEventListener('mousedown', handleBrake);
+    document.getElementById('brake-btn').addEventListener('touchstart', handleBrake);
+
+    // S2 Input
+    const handleThrustUp = (e) => {
+        if(e) e.preventDefault();
+        if(ship2.thrusted || currentStage !== 2 || gameState !== 'playing') return;
+        ship2.thrusted = true;
+        ship2.vy = -3; // 윗 방향으로 속도(관성) 추가
+    };
+    document.getElementById('thrust-up-btn').addEventListener('mousedown', handleThrustUp);
+    document.getElementById('thrust-up-btn').addEventListener('touchstart', handleThrustUp);
+
+    // S3 Input
+    const inputForce = document.getElementById('input-force');
+    const inputMass = document.getElementById('input-mass');
+    inputForce.oninput = () => document.getElementById('val-force').innerText = inputForce.value;
+    inputMass.oninput = () => document.getElementById('val-mass').innerText = inputMass.value;
+    document.getElementById('fire-btn').onclick = () => {
+        if(missile.fired || gameState !== 'playing') return;
+        missile.a = parseFloat(inputForce.value) / parseFloat(inputMass.value);
+        missile.fired = true;
+    };
+
+    // S4 Input
+    const handleLanderOn = (e) => { if(e) e.preventDefault(); if(currentStage===4) lander.isThrusting = true; };
+    const handleLanderOff = (e) => { if(e) e.preventDefault(); if(currentStage===4) lander.isThrusting = false; };
+    const landerBtn = document.getElementById('lander-btn');
+    landerBtn.addEventListener('mousedown', handleLanderOn); landerBtn.addEventListener('mouseup', handleLanderOff);
+    landerBtn.addEventListener('touchstart', handleLanderOn); landerBtn.addEventListener('touchend', handleLanderOff);
+
+    // S5 Input
+    const inputThrow = document.getElementById('input-throw');
+    inputThrow.oninput = () => document.getElementById('val-throw').innerText = inputThrow.value;
+    document.getElementById('throw-btn').onclick = () => {
+        if(rock.thrown || gameState !== 'playing') return;
+        rock.thrown = true;
+        let force = parseFloat(inputThrow.value);
+        rock.vx = force / 10;
+        player.vx = -(force / 10) * 0.5; // 반작용 속도
+    };
+
+    // ==========================================
+    // ⚙️ 게임 로직 관리
+    // ==========================================
+    function startGame() {
+        screens.start.classList.add('hidden');
+        initStage(1);
+        update();
+    }
+
+    function initStage(stage) {
+        currentStage = stage;
+        gameState = 'briefing';
+        
+        // Hide all screens & panels
+        Object.values(screens).forEach(s => s.classList.add('hidden'));
+        uiPanels.forEach(p => p.classList.add('hidden'));
+        
+        // Show Briefing
+        document.getElementById('briefing-title').innerText = briefingsData[stage-1].title;
+        document.getElementById('briefing-law').innerText = briefingsData[stage-1].law;
+        document.getElementById('briefing-desc').innerHTML = briefingsData[stage-1].desc;
+        screens.briefing.classList.remove('hidden');
+
+        // Reset stage variables
+        if(stage === 1) bomb = { x: 50, y: 300, vx: 4, isBraking: false, a: 0, braked: false };
+        if(stage === 2) ship2 = { x: 50, y: 400, vx: 3, vy: 0, thrusted: false };
+        if(stage === 3) {
+            // 미션 목표 가속도를 2~5 사이로 무작위 설정하여 리플레이 가치 상승
+            let randomA = Math.floor(Math.random() * 4) + 2; 
+            missile = { x: 100, y: 300, vx: 0, a: 0, fired: false };
+            barrier3 = { x: 650, y: 250, width: 50, height: 100, requiredA: randomA };
+            document.getElementById('input-force').value = 20;
+            document.getElementById('input-mass').value = 5;
+            document.getElementById('val-force').innerText = "20";
+            document.getElementById('val-mass').innerText = "5";
+        }
+        if(stage === 4) lander = { x: 400, y: 50, vy: 0, gravity: 0.06, thrust: 0.3, isThrusting: false, fuel: 100 }; // 중력 약화, 추진력 강화
+        if(stage === 5) { player = { x: 600, y: 300, vx: 0 }; rock = { x: 600, y: 300, vx: 0, thrown: false }; villain = { x: 150, y: 300, vx: -0.5 }; } // 악당 속도 상향
+        
+        stageHud.innerText = `Stage ${stage}: ${briefingsData[stage-1].law.split(':')[0]}`;
+    }
+
+    function startPlay() {
+        screens.briefing.classList.add('hidden');
+        uiPanels[currentStage-1].classList.remove('hidden');
+        gameState = 'playing';
+    }
+
+    function drawEmoji(emoji, x, y, size=40) {
+        ctx.font = `${size}px Arial`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(emoji, x, y);
+    }
+
+    // ==========================================
+    // 🎨 렌더링 및 업데이트 루프
+    // ==========================================
+    function update() {
+        if (gameState === 'playing') {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (currentStage === 1) updateStage1();
+            if (currentStage === 2) updateStage2();
+            if (currentStage === 3) updateStage3();
+            if (currentStage === 4) updateStage4();
+            if (currentStage === 5) updateStage5();
+        }
+        requestAnimationFrame(update);
+    }
+
+    function updateStage1() {
+        ctx.fillStyle = '#4a5568'; ctx.fillRect(0, 320, 800, 280);
+        ctx.fillStyle = 'rgba(236, 201, 75, 0.4)'; ctx.fillRect(brakeZone1.x, 250, brakeZone1.width, 100);
+        ctx.fillStyle = 'rgba(72, 187, 120, 0.4)'; ctx.fillRect(safeZone1.x, 250, safeZone1.width, 100); 
+        
+        // 폭탄이 브레이크 구간에 진입했을 때 긴장감 부여
+        if(bomb.x > brakeZone1.x && bomb.x < brakeZone1.x + brakeZone1.width && !bomb.braked) {
+            ctx.fillStyle = (Date.now() % 500 < 250) ? 'red' : 'yellow';
+            ctx.font = 'bold 20px Arial';
+            ctx.fillText("⚠️ 지금 브레이크! ⚠️", canvas.width/2, 200);
+        }
+
+        if (bomb.isBraking && bomb.vx > 0) {
+            bomb.vx += bomb.a; if (bomb.vx < 0) bomb.vx = 0;
+            ctx.fillStyle = 'yellow'; ctx.fillRect(bomb.x - 20, bomb.y + 10 + Math.random()*10, 5, 5);
+        }
+        bomb.x += bomb.vx;
+        drawEmoji('💣', bomb.x, bomb.y, 50);
+
+        if (bomb.vx === 0) {
+            if (bomb.x >= safeZone1.x && bomb.x <= safeZone1.x + safeZone1.width) stageSuccess();
+            else stageFail("안전 구역을 벗어난 곳에서 멈췄습니다!");
+        } else if (bomb.x > canvas.width + 50) stageFail("폭탄을 제때 멈추지 못했습니다!");
+    }
+
+    function updateStage2() {
+        // Space Background
+        ctx.fillStyle = '#1a202c'; ctx.fillRect(0,0,800,600);
+        for(let i=0; i<30; i++) { ctx.fillStyle='white'; ctx.fillRect(Math.sin(i*9)*400+400, Math.cos(i*7)*300+300, 2, 2); }
+        
+        // 소행성을 위아래로 움직여 난이도/흥미 증가 (속도 감소, 상단 여유공간 확보로 난이도 30% 완화)
+        obstacle2.y = 200 + Math.sin(Date.now() / 900) * 120; 
+
+        // Obstacle (소행성)
+        ctx.fillStyle = '#718096'; ctx.fillRect(obstacle2.x, obstacle2.y, obstacle2.w, obstacle2.h);
+        drawEmoji('☄️', obstacle2.x + 50, obstacle2.y + 150, 80);
+        
+        // 좁은 탈출 게이트 대신 소행성 뒤쪽 전체를 안전 지대로 표시
+        ctx.fillStyle = 'rgba(66, 153, 225, 0.2)'; 
+        ctx.fillRect(obstacle2.x + obstacle2.w, 0, 800 - (obstacle2.x + obstacle2.w), 600);
+        ctx.fillStyle = 'white'; ctx.fillText('안전 지대 (회피 성공)', obstacle2.x + obstacle2.w + 120, 50);
+
+        // Physics (Inertia - X and Y independently)
+        ship2.x += ship2.vx; // X방향 관성 (계속 유지됨)
+        ship2.y += ship2.vy; // Y방향 관성 (버튼 누른 후 유지됨)
+
+        if(ship2.thrusted) {
+             ctx.fillStyle = 'orange'; ctx.beginPath(); ctx.arc(ship2.x, ship2.y + 30, Math.random()*8+5, 0, Math.PI*2); ctx.fill();
+        }
+        drawEmoji('🛸', ship2.x, ship2.y, 50);
+
+        // Collision Check (충돌 판정을 10픽셀 너그럽게 변경)
+        if(ship2.x > obstacle2.x - 10 && ship2.x < obstacle2.x + obstacle2.w + 10 && ship2.y > obstacle2.y - 10) {
+            stageFail("관성을 통제하지 못해 소행성과 충돌했습니다!");
+        } else if(ship2.x > obstacle2.x + obstacle2.w + 30 || ship2.y < -50) {
+            // 소행성 구역을 무사히 지나가거나 화면 위로 빠져나가면 성공!
+            stageSuccess();
+        }
+    }
+
+    function updateStage3() {
+        ctx.fillStyle = '#2d3748'; ctx.fillRect(0,0,800,600);
+        ctx.fillStyle = 'rgba(236, 201, 75, 0.6)'; ctx.fillRect(barrier3.x, barrier3.y, barrier3.width, barrier3.height);
+        drawEmoji('🛡️', barrier3.x + 25, barrier3.y + 50, 60);
+        ctx.fillStyle = 'white'; ctx.fillText(`목표 가속도 : ${barrier3.requiredA} m/s²`, barrier3.x, barrier3.y - 20);
+
+        if (missile.fired) {
+            missile.vx += missile.a * 0.1;
+            missile.x += missile.vx;
+            ctx.fillStyle = 'orange'; ctx.beginPath(); ctx.arc(missile.x - 30, missile.y, Math.random()*10 + 10, 0, Math.PI*2); ctx.fill();
+        }
+        drawEmoji('🚀', missile.x, missile.y, 50);
+        if(missile.fired) ctx.fillText(`a: ${missile.a.toFixed(1)}`, missile.x, missile.y - 40);
+
+        if (missile.x > barrier3.x) {
+            if (Math.abs(missile.a - barrier3.requiredA) < 0.1) stageSuccess();
+            else stageFail(`가속도가 ${missile.a.toFixed(1)} 입니다. 힘(F)과 질량(m)의 비율이 틀렸습니다!`);
+        }
+    }
+
+    function updateStage4() {
+        // Red Planet Background
+        ctx.fillStyle = '#4A2311'; ctx.fillRect(0,0,800,600);
+        ctx.fillStyle = '#A0522D'; ctx.fillRect(0, 550, 800, 50);
+        
+        ctx.fillStyle = '#48BB78'; ctx.fillRect(pad4.x, pad4.y, pad4.w, pad4.h);
+        ctx.fillStyle = 'white'; ctx.fillText(`안전 착륙장 (낙하속도 2.0 이하)`, pad4.x + pad4.w/2, pad4.y + 20);
+
+        // Physics (Gravity & Thrust) - 연료가 0보다 클 때만 역추진 가능
+        if(lander.isThrusting && lander.fuel > 0) {
+            lander.vy -= lander.thrust; // 위쪽으로 역추진 가속도
+            lander.fuel -= 0.35; // 연료 감소량 완화
+            ctx.fillStyle = 'cyan'; ctx.beginPath(); ctx.arc(lander.x, lander.y + 35, Math.random()*15+10, 0, Math.PI*2); ctx.fill();
+        }
+        lander.vy += lander.gravity; // 아래쪽으로 중력 가속도
+        lander.y += lander.vy;
+
+        drawEmoji('캡슐', lander.x, lander.y - 40, 16);
+        drawEmoji('🛸', lander.x, lander.y, 60);
+        
+        // 화면에 속도 및 연료 표시 (UI 강화)
+        ctx.fillStyle = (lander.vy > 2.0) ? 'red' : 'green';
+        ctx.fillText(`현재 하강 속도: ${Math.max(0, lander.vy).toFixed(1)} m/s`, lander.x + 120, lander.y - 10);
+        
+        ctx.fillStyle = (lander.fuel < 30) ? 'red' : 'orange';
+        ctx.fillText(`남은 연료: ${Math.max(0, lander.fuel).toFixed(0)}%`, lander.x + 120, lander.y + 20);
+
+        // 연료 게이지 바 그리기
+        ctx.fillStyle = 'gray'; ctx.fillRect(20, 60, 200, 20);
+        ctx.fillStyle = (lander.fuel > 50) ? 'green' : (lander.fuel > 20) ? 'yellow' : 'red';
+        ctx.fillRect(20, 60, lander.fuel * 2, 20);
+        ctx.fillStyle = 'white'; ctx.fillText('FUEL', 120, 70);
+
+        if(lander.y >= pad4.y - 30) {
+            lander.y = pad4.y - 30; // 지면 도달
+            if(lander.vy < 2.0) stageSuccess();
+            else stageFail(`너무 빠른 속도(${lander.vy.toFixed(1)})로 추락하여 박살 났습니다!`);
+        }
+    }
+
+    function updateStage5() {
+        ctx.fillStyle = '#1a202c'; ctx.fillRect(0,0,800,600);
+        for(let i=0; i<50; i++) { ctx.fillStyle='white'; ctx.fillRect(Math.sin(i*12)*400+400, Math.cos(i*31)*300+300, 2, 2); }
+
+        villain.x += villain.vx;
+        if (rock.thrown) { rock.x += rock.vx; player.x += player.vx; }
+
+        drawEmoji('🦹', villain.x, villain.y, 60);
+        ctx.fillStyle = 'white';
+        ctx.fillText(`악당 도주 속도: ${Math.abs(villain.vx).toFixed(1)}`, villain.x, villain.y - 40);
+
+        drawEmoji('👨‍🚀', player.x, player.y, 60);
+        ctx.fillText(`나의 추격 속도: ${Math.abs(player.vx).toFixed(1)}`, player.x, player.y - 40);
+
+        if(!rock.thrown) { rock.x = player.x + 20; rock.y = player.y + 10; }
+        drawEmoji('🪨', rock.x, rock.y, 30);
+
+        if (villain.x < -50) stageFail("너무 늦게 출발해서 악당을 놓쳤습니다!");
+        else if (player.x < villain.x + 40 && rock.thrown) stageSuccess();
+        else if (rock.x > 850 && Math.abs(player.vx) <= Math.abs(villain.vx)) stageFail("반작용(속도)이 부족하여 악당을 따라잡을 수 없습니다!");
+    }
+
+    function stageSuccess() {
+        gameState = 'success';
+        uiPanels[currentStage-1].classList.add('hidden');
+        
+        if(currentStage === 5) {
+            document.getElementById('next-stage-btn').innerText = "결과 보기";
+            document.getElementById('next-stage-btn').onclick = () => {
+                screens.success.classList.add('hidden');
+                screens.clear.classList.remove('hidden');
+            };
+        } else {
+            document.getElementById('next-stage-btn').onclick = nextStage;
+        }
+        screens.success.classList.remove('hidden');
+    }
+
+    function stageFail(msg) {
+        gameState = 'fail';
+        uiPanels[currentStage-1].classList.add('hidden');
+        document.getElementById('fail-desc').innerText = msg;
+        screens.fail.classList.remove('hidden');
+    }
+
+    function retryStage() { initStage(currentStage); }
+    function nextStage() { initStage(currentStage + 1); }
+
+    requestAnimationFrame(update);
+</script>
+</body>
+</html>
